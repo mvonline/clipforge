@@ -17,7 +17,11 @@ use std::time::Duration;
 
 enum Msg {
     JobUpdated(Job),
-    QueueFinished { done: usize, failed: usize, cancelled: usize },
+    QueueFinished {
+        done: usize,
+        failed: usize,
+        cancelled: usize,
+    },
 }
 
 pub struct ClipforgeApp {
@@ -207,11 +211,7 @@ impl eframe::App for ClipforgeApp {
                 ui.add_space(4.0);
                 for preset in Preset::all() {
                     let selected = self.preset == preset;
-                    if ui
-                        .selectable_label(selected, format!("● {}", preset.label()))
-                        .clicked()
-                        && !self.running
-                    {
+                    if ui.selectable_label(selected, preset.label()).clicked() && !self.running {
                         self.preset = preset;
                     }
                     ui.indent(preset.id(), |ui| {
@@ -240,12 +240,12 @@ impl eframe::App for ClipforgeApp {
                     && self.ffmpeg_status.is_ok()
                     && self.jobs.iter().any(|j| !j.status.is_finished());
                 if ui
-                    .add_enabled(can_start, egui::Button::new("▶  Convert queue"))
+                    .add_enabled(can_start, egui::Button::new("Convert queue"))
                     .clicked()
                 {
                     self.start_queue();
                 }
-                if self.running && ui.button("■  Cancel").clicked() {
+                if self.running && ui.button("Cancel").clicked() {
                     self.cancel.store(true, Ordering::Relaxed);
                 }
                 if let Some(notice) = &self.notice {
@@ -310,7 +310,7 @@ impl eframe::App for ClipforgeApp {
                                 .unwrap_or_else(|| info.audio_codec.clone().unwrap_or_default());
                             let (lo, hi) = preset.estimate_size(info);
                             ui.small(format!(
-                                "{} · {} · {} · {}  →  estimated {} – {}",
+                                "{} · {} · {} · {}  ->  estimated {} – {}",
                                 human_duration(info.duration_secs),
                                 dims,
                                 codec,
@@ -334,7 +334,7 @@ impl eframe::App for ClipforgeApp {
                                 let size = std::fs::metadata(output)
                                     .map(|m| human_size(m.len()))
                                     .unwrap_or_default();
-                                ui.small(format!("→ {} ({size})", output.display()));
+                                ui.small(format!("-> {} ({size})", output.display()));
                                 ui.add(egui::ProgressBar::new(1.0).show_percentage());
                             }
                             JobStatus::Failed { message } => {
@@ -343,9 +343,7 @@ impl eframe::App for ClipforgeApp {
                                     message.lines().next().unwrap_or("failed"),
                                 );
                             }
-                            JobStatus::Pending => {
-                                ui.add(egui::ProgressBar::new(0.0));
-                            }
+                            JobStatus::Pending => {}
                             JobStatus::Cancelled => {
                                 ui.small("Cancelled — partial file removed.");
                             }
@@ -358,7 +356,11 @@ impl eframe::App for ClipforgeApp {
     }
 }
 
-pub fn run(seed_files: Vec<PathBuf>, preset: Preset, out_dir: Option<PathBuf>) -> eframe::Result<()> {
+pub fn run(
+    seed_files: Vec<PathBuf>,
+    preset: Preset,
+    out_dir: Option<PathBuf>,
+) -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 760.0])

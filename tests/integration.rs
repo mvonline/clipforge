@@ -24,12 +24,26 @@ fn test_dir(name: &str) -> PathBuf {
 
 /// Generate a 2-second 320×240 test clip with audio via lavfi.
 fn make_sample(dir: &Path, with_subtitles: bool) -> PathBuf {
-    let out = dir.join(if with_subtitles { "sample-subs.mkv" } else { "sample.mp4" });
+    let out = dir.join(if with_subtitles {
+        "sample-subs.mkv"
+    } else {
+        "sample.mp4"
+    });
     let mut cmd = Command::new(ffmpeg::ffmpeg_path());
     cmd.args([
-        "-hide_banner", "-loglevel", "error", "-y",
-        "-f", "lavfi", "-i", "testsrc2=duration=2:size=320x240:rate=15",
-        "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+        "-hide_banner",
+        "-nostdin",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=duration=2:size=320x240:rate=15",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=2",
     ]);
     if with_subtitles {
         let srt = dir.join("subs.srt");
@@ -37,8 +51,13 @@ fn make_sample(dir: &Path, with_subtitles: bool) -> PathBuf {
         cmd.arg("-i").arg(&srt);
         cmd.args(["-c:s", "srt"]);
     }
-    cmd.args(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"])
-        .arg(&out);
+    cmd.args([
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+        // Not -shortest: with a subtitle input ffmpeg can wait forever
+        // for the subtitle stream to "end".
+        "-t", "2",
+    ])
+    .arg(&out);
     let status = cmd.status().expect("run ffmpeg to make sample");
     assert!(status.success(), "sample generation failed");
     out

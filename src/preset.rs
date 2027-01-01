@@ -69,9 +69,7 @@ impl Preset {
             }
             Preset::AudioOnlyMp3 => "Extract the soundtrack as a 192 kbps MP3.",
             Preset::ShortGif => "First 10 seconds as a 480px-wide GIF with a proper palette.",
-            Preset::Vertical916 => {
-                "Centre-crop to 9:16 for Reels / Shorts / TikTok."
-            }
+            Preset::Vertical916 => "Centre-crop to 9:16 for Reels / Shorts / TikTok.",
             Preset::BurnSubtitles => {
                 "Render the file's embedded subtitles into the picture itself."
             }
@@ -103,7 +101,15 @@ impl Preset {
             return None;
         }
         // 8% headroom for container overhead and rate-control overshoot.
-        let total_bps = (SHARING_CAP_BYTES as f64 * 8.0 * 0.92 / info.duration_secs) as u64;
+        let cap_bps = (SHARING_CAP_BYTES as f64 * 8.0 * 0.92 / info.duration_secs) as u64;
+        // Never inflate a source that is already smaller than the cap:
+        // re-encoding a 400 KB clip at 8 Mb/s would make it *bigger*.
+        let source_bps = (info.size_bytes as f64 * 8.0 / info.duration_secs) as u64;
+        let total_bps = if source_bps > 0 {
+            cap_bps.min(source_bps)
+        } else {
+            cap_bps
+        };
         let audio_bps = if info.has_audio() {
             96_000.min(total_bps / 4)
         } else {
@@ -125,7 +131,7 @@ impl Preset {
                 Some((v, a)) => {
                     let bytes = ((v + a) as f64 * dur / 8.0) as u64;
                     // Short clips may come in well under the cap.
-                    (bytes / 2, bytes.min(SHARING_CAP_BYTES))
+                    (bytes / 2, (bytes * 11 / 10).min(SHARING_CAP_BYTES))
                 }
                 None => (1_000_000, SHARING_CAP_BYTES),
             },
@@ -157,7 +163,12 @@ impl Preset {
 
     /// Build the ffmpeg arguments (excluding the binary name and the
     /// global `-progress` plumbing added by the converter).
-    pub fn ffmpeg_args(&self, input: &Path, output: &Path, info: &MediaInfo) -> Result<Vec<String>> {
+    pub fn ffmpeg_args(
+        &self,
+        input: &Path,
+        output: &Path,
+        info: &MediaInfo,
+    ) -> Result<Vec<String>> {
         let mut args: Vec<String> = vec![
             "-hide_banner".into(),
             "-nostdin".into(),
@@ -168,7 +179,12 @@ impl Preset {
         match self {
             Preset::SmallForSharing => {
                 args.extend(["-vf".into(), "scale='min(1280,iw)':-2".into()]);
-                args.extend(["-c:v".into(), "libx264".into(), "-preset".into(), "medium".into()]);
+                args.extend([
+                    "-c:v".into(),
+                    "libx264".into(),
+                    "-preset".into(),
+                    "medium".into(),
+                ]);
                 match self.sharing_bitrates(info) {
                     Some((video_bps, audio_bps)) => {
                         args.extend([
@@ -246,9 +262,7 @@ impl Preset {
                 };
                 args.extend([
                     "-vf".into(),
-                    format!(
-                        "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)',scale={w}:{h}"
-                    ),
+                    format!("crop='min(iw,ih*9/16)':'min(ih,iw*16/9)',scale={w}:{h}"),
                     "-c:v".into(),
                     "libx264".into(),
                     "-preset".into(),
@@ -354,6 +368,17 @@ mod tests {
         let p = Preset::SmallForSharing;
         let (v, _) = p.sharing_bitrates(&info(5.0, 10_000_000)).unwrap();
         assert_eq!(v, 8_000_000);
+    }
+
+    #[test]
+    fn sharing_never_inflates_small_source() {
+        // 400 KB over 42 s is already tiny; output must stay tiny.
+        let p = Preset::SmallForSharing;
+        let (v, a) = p.sharing_bitrates(&info(42.0, 400_000)).unwrap();
+        assert!(v <= 200_000, "video bps {v} would inflate the file");
+        let (_, hi) = p.estimate_size(&info(42.0, 400_000));
+        assert!(hi < 2_000_000, "estimate hi {hi}");
+        let _ = a;
     }
 
     #[test]

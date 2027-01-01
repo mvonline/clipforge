@@ -112,7 +112,7 @@ fn launch_gui(_files: Vec<PathBuf>, _preset: Preset, _out_dir: Option<PathBuf>) 
     ExitCode::FAILURE
 }
 
-fn cmd_probe(file: &PathBuf) -> ExitCode {
+fn cmd_probe(file: &std::path::Path) -> ExitCode {
     if let Err(e) = ffmpeg::ensure_available() {
         eprintln!("{e}");
         return ExitCode::FAILURE;
@@ -120,7 +120,11 @@ fn cmd_probe(file: &PathBuf) -> ExitCode {
     match probe(file) {
         Ok(info) => {
             println!("File:      {}", info.path.display());
-            println!("Duration:  {} ({:.1}s)", human_duration(info.duration_secs), info.duration_secs);
+            println!(
+                "Duration:  {} ({:.1}s)",
+                human_duration(info.duration_secs),
+                info.duration_secs
+            );
             println!("Size:      {}", human_size(info.size_bytes));
             if let Some(dims) = info.dimensions() {
                 println!("Dimensions:{dims:>12}");
@@ -169,7 +173,7 @@ fn cmd_convert(preset: Preset, out_dir: PathBuf, files: Vec<PathBuf>) -> ExitCod
         if let Ok(info) = probe(&job.input) {
             let (lo, hi) = preset.estimate_size(&info);
             println!(
-                "{} ({} · {}) → estimated {} – {}",
+                "{} ({} · {}) -> estimated {} – {}",
                 job.file_name(),
                 human_duration(info.duration_secs),
                 human_size(info.size_bytes),
@@ -180,8 +184,12 @@ fn cmd_convert(preset: Preset, out_dir: PathBuf, files: Vec<PathBuf>) -> ExitCod
     }
     let cancel = Arc::new(AtomicBool::new(false));
     let mut current: Option<u64> = None;
-    let summary = run_queue(&mut jobs, preset, &out_dir, &cancel, &mut |job| {
-        match &job.status {
+    let summary = run_queue(
+        &mut jobs,
+        preset,
+        &out_dir,
+        &cancel,
+        &mut |job| match &job.status {
             JobStatus::Running { fraction } => {
                 if current != Some(job.id) {
                     current = Some(job.id);
@@ -194,15 +202,19 @@ fn cmd_convert(preset: Preset, out_dir: PathBuf, files: Vec<PathBuf>) -> ExitCod
                 let size = std::fs::metadata(output)
                     .map(|m| human_size(m.len()))
                     .unwrap_or_default();
-                println!("\r{}: done → {} ({size})", job.file_name(), output.display());
+                println!(
+                    "\r{}: done -> {} ({size})",
+                    job.file_name(),
+                    output.display()
+                );
             }
             JobStatus::Failed { message } => {
                 eprintln!("\r{}: FAILED\n{message}", job.file_name());
             }
             JobStatus::Cancelled => println!("\r{}: cancelled", job.file_name()),
             JobStatus::Pending => {}
-        }
-    });
+        },
+    );
     println!(
         "\n{} converted, {} failed, {} cancelled.",
         summary.done, summary.failed, summary.cancelled

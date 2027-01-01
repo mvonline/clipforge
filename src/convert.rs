@@ -141,10 +141,7 @@ pub fn convert_with_info(
                     return Ok(output);
                 }
                 let _ = std::fs::remove_file(&output);
-                let detail = stderr_tail
-                    .lock()
-                    .map(|t| t.clone())
-                    .unwrap_or_default();
+                let detail = stderr_tail.lock().map(|t| t.clone()).unwrap_or_default();
                 return Err(Error::ConvertFailed {
                     detail: if detail.is_empty() {
                         format!("ffmpeg exited with {status}")

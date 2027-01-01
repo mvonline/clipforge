@@ -32,7 +32,7 @@ impl MediaInfo {
     }
     pub fn dimensions(&self) -> Option<String> {
         match (self.width, self.height) {
-            (Some(w), Some(h)) => Some(format!("{w}×{h}")),
+            (Some(w), Some(h)) => Some(format!("{w}x{h}")),
             _ => None,
         }
     }
@@ -94,11 +94,10 @@ pub fn probe(path: &Path) -> Result<MediaInfo> {
 
 /// Parse ffprobe JSON. Split out so it can be unit-tested without ffmpeg.
 pub fn parse_probe_json(path: &Path, json: &[u8]) -> Result<MediaInfo> {
-    let parsed: ProbeOutput =
-        serde_json::from_slice(json).map_err(|e| Error::ProbeFailed {
-            path: path.to_path_buf(),
-            detail: e.to_string(),
-        })?;
+    let parsed: ProbeOutput = serde_json::from_slice(json).map_err(|e| Error::ProbeFailed {
+        path: path.to_path_buf(),
+        detail: e.to_string(),
+    })?;
     let streams = parsed.streams.unwrap_or_default();
     if streams.is_empty() {
         return Err(Error::ProbeFailed {
@@ -175,7 +174,7 @@ mod tests {
         assert!(info.has_subtitles());
         assert!((info.duration_secs - 83.52).abs() < 0.01);
         assert_eq!(info.size_bytes, 52_428_800);
-        assert_eq!(info.dimensions().as_deref(), Some("1920×1080"));
+        assert_eq!(info.dimensions().as_deref(), Some("1920x1080"));
     }
 
     #[test]
