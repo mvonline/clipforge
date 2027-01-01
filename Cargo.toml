@@ -1,0 +1,27 @@
+[package]
+name = "clipforge"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.76"
+license = "MIT"
+description = "Drop a video, pick a destination, shrink it locally — a simple HandBrake alternative written in Rust."
+repository = "https://github.com/mvonline/clipforge"
+homepage = "https://github.com/mvonline/clipforge"
+keywords = ["video", "ffmpeg", "converter", "handbrake", "gui"]
+categories = ["multimedia::video", "command-line-utilities"]
+
+[features]
+default = ["gui"]
+gui = ["dep:eframe", "dep:rfd"]
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+eframe = { version = "0.29", optional = true }
+rfd = { version = "0.15", optional = true }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
