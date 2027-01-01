@@ -8,7 +8,7 @@ You need *"make this small enough to send"*, *"give me the audio"*,
 not how H.264 rate control works. Everything runs on your own computer:
 no accounts, no uploads, no cloud.
 
-![clipforge GUI with a batch queue](docs/screenshot.png)
+![clipforge GUI with a batch queue](docs/screenshot.svg)
 
 ## Features
 
